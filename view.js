@@ -8,16 +8,29 @@ const state=t=>t.initial
 const key=location.hash.slice(1)
 const fmt=n=>new Date(n).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})
 const cycleMs=15*60*1000
-let nextRefresh=Date.now()
+let nextRefresh=null
+let clockSample=null
+function serverNow(){
+ return clockSample ? clockSample.utc+performance.now()-clockSample.received : NaN
+}
+async function syncClock(){
+ const start=performance.now()
+ const response=await fetch('view.html?clock='+crypto.randomUUID(),{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(8000)})
+ const utc=Date.parse(response.headers.get('Date'))
+ if(!response.ok||!Number.isFinite(utc))throw Error('Clock unavailable')
+ const end=performance.now()
+ clockSample={utc:utc+500+(end-start)/2,received:end}
+}
 let retryAt=0
 let wa={}
 function countdown(){
- const seconds=Math.max(0,Math.ceil((nextRefresh-Date.now())/1000))
- const waiting=Boolean(data)&&(data.status==='running'||seconds===0)
+ const seconds=Math.ceil((nextRefresh-serverNow())/1000)
+ const known=Number.isFinite(nextRefresh)&&Number.isFinite(seconds)
+ const waiting=Boolean(data)&&(data.status==='running'||(known&&seconds<=0))
  $('refreshRing').classList.toggle('loading',busy||waiting)
- $('clockLabel').textContent=busy?'جاري تحديث العرض…':data?.status==='running'?'جاري فحص البريد…':waiting?'في انتظار نتيجة الفحص':'الفحص القادم متوقّع بعد'
- $('nextCheck').textContent=busy||waiting?'•••':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
- $('arc').setAttribute('stroke-dashoffset',busy||waiting?'650':String(900-Math.min(900,seconds)))
+ $('clockLabel').textContent=busy?'جاري تحديث العرض…':data?.status==='running'?'جاري فحص البريد…':waiting?'في انتظار نتيجة الفحص':known?'الفحص القادم متوقّع بعد':'في انتظار توقيت الفحص'
+ $('nextCheck').textContent=busy||waiting||!known?'•••':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+ $('arc').setAttribute('stroke-dashoffset',busy||waiting||!known?'650':String(900-Math.min(900,seconds)))
 
 }
 async function readWhatsApp(){
@@ -48,12 +61,13 @@ async function load(){
  try{
  const r=await fetch('https://script.google.com/macros/s/AKfycbzyxkoIZffZ0wRLED7GSzFFGdrnleStcrbpH6OIUNk2aiklfod_dylAczofsvqAs8MT-g/exec?view='+key,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(30000)})
  const next=await r.json()
+ try{await syncClock()}catch{/* Keep an earlier server clock sample if available. */}
  if(!Array.isArray(next.tasks))throw Error()
  try{await readWhatsApp()}catch{$('waCheck').textContent='تقرير واتساب غير متاح حاليًا'}
  const changed=true
  data=next
- nextRefresh=Math.min(Date.now()+cycleMs,(Number(next.checked)||Date.now())+cycleMs)
- $('status').textContent=data.status==='error'?'تعذّر آخر فحص. المعروض آخر بيانات محفوظة.':data.status==='pending'?'في رسائل هتتكمل في الدورة الجاية.':data.status==='running'?'فحص البريد جارٍ…':data.checked&&Date.now()-data.checked>2100000?'آخر فحص أقدم من ٣٥ دقيقة.':''
+ nextRefresh=Number(next.checked)>0?Number(next.checked)+cycleMs:null
+ $('status').textContent=data.status==='error'?'تعذّر آخر فحص. المعروض آخر بيانات محفوظة.':data.status==='pending'?'في رسائل هتتكمل في الدورة الجاية.':data.status==='running'?'فحص البريد جارٍ…':data.checked&&serverNow()-data.checked>2100000?'آخر فحص أقدم من ٣٥ دقيقة.':''
  $('stamp').textContent=(data.checked?'آخر فحص ناجح · '+fmt(data.checked):'آخر تحديث · '+fmt(data.updated))+' بتوقيت القاهرة'
  $('dash').hidden=false
  if(changed)render()
@@ -62,7 +76,7 @@ async function load(){
 $('search').oninput=()=>{if(data)render()}
 window.addEventListener('hashchange',()=>location.reload())
 document.addEventListener('visibilitychange',load)
-setInterval(()=>{countdown();if(key.length===48&&!busy&&!document.hidden&&Date.now()>=retryAt&&(Date.now()>=nextRefresh||data?.status==='running'))load()},1000);load()
+setInterval(()=>{countdown();if(key.length===48&&!busy&&!document.hidden&&Date.now()>=retryAt&&(!clockSample||!nextRefresh||serverNow()>=nextRefresh||data?.status==='running'))load()},1000);load()
 function rank(t){const left=(Date.parse(t.due)-Date.now())/86400000;return left< -1?90:left<=14?-100+left:t.priority}
 function render(){
  const strength=t=>signals(t).reduce((n,tag)=>Math.max(n,tag.startsWith('✓')?1:2),0)
