@@ -27,8 +27,9 @@ async function readWhatsApp(){
 function signals(t){
  const evidence=t.incoming||(t.sent&&!t.url?'':t.reply)||''
  const tags=[]
- if(/(?:ساب|أرسل|بعت|أعط|شارك|ترك|وفّر|قدم|قدّم).{0,22}(?:رقم(?:ه|ها|\s(?:تليفون|هاتف|واتساب))|واتساب)|(?:رقمه|رقمها) للتواصل/.test(evidence))tags.push('☎ شارك وسيلة تواصل')
- if(/(?:طلب|اقترح|عرض|وافق على|دعا|حدّد|حدد|أكد).{0,22}(?:اجتماع|لقاء|مكالمة|ميتنج|نتقابل)/.test(evidence)&&!/(?:رفض|اعتذر عن|لم يوافق على).{0,12}(?:الاجتماع|اللقاء)/.test(evidence))tags.push('◷ طلب لقاء أو مكالمة')
+ const activity=wa[t.name]||{}
+ if(activity.contact||/(?<![أ-ي])(?:ساب|أرسل|بعت|أعط|شارك|ترك|وفّر|قدم|قدّم).{0,22}(?:رقم(?:ه|ها|\s(?:تليفون|هاتف|واتساب))|واتساب)|(?:رقمه|رقمها) للتواصل/.test(evidence))tags.push('☎ شارك وسيلة تواصل')
+ if(activity.meeting||/(?<![أ-ي])(?:طلب|اقترح|عرض|وافق على|دعا|حدّد|حدد|أكد)(?![أ-ي]).{0,22}(?:اجتماع|لقاء|مكالمة|ميتنج|نتقابل)/.test(evidence)&&!/(?:رفض|اعتذر عن|لم يوافق على).{0,12}(?:الاجتماع|اللقاء)/.test(evidence))tags.push('◷ طلب لقاء أو مكالمة')
  if(!tags.length&&/(?:رحّب|رحب|عرض يتابع|عرض يساعد|عرض يناقش|شجّع|وافق يديكم|مستعد يساعد)/.test(evidence))tags.push('✓ رد إيجابي')
  return tags
 }
@@ -56,7 +57,8 @@ document.addEventListener('visibilitychange',load)
 setInterval(()=>{countdown();if(!busy&&!document.hidden&&Date.now()>=nextRefresh)load()},1000);load()
 function rank(t){const left=(Date.parse(t.due)-Date.now())/86400000;return left< -1?90:left<=14?-100+left:t.priority}
 function render(){
- const rows=[...data.tasks].sort((a,b)=>rank(a)-rank(b));const groups={all:rows};
+ const strength=t=>signals(t).reduce((n,tag)=>Math.max(n,tag.startsWith('✓')?1:2),0)
+ const rows=[...data.tasks].sort((a,b)=>(rank(a)<0||rank(b)<0?rank(a)-rank(b):strength(b)-strength(a)||rank(a)-rank(b)));const groups={all:rows};
  for(const k of ['open','wait','done','other'])groups[k]=rows.filter(t=>state(t)===k);
  const first=groups.open[0];$('first').textContent=first?.name||'مفيش خطوات مفتوحة';$('step').textContent=first?.action||'';
  $('progress').max=Math.max(1,rows.length);$('progress').value=groups.done.length;
@@ -72,6 +74,7 @@ function render(){
  for(const tag of signals(t))line.append(el('span',tag,'due'));
  body.append(line,el('p',t.action),el('div',label[s]+' · '+(t.direction||'آخر رد')+' '+date(t.date),'meta'));
  const activity=wa[t.name]
+ if(activity?.received)body.append(el('p','رسائل واتساب الواردة · '+activity.received+' · آخر رد '+fmt(activity.lastIncoming),'meta'))
  if(activity)body.append(el('p',(activity.sent?'آخر واتساب صادر':'آخر واتساب وارد')+' · '+fmt(activity.at),'meta'))
  if(t.reply)body.append(el('p',t.reply,'mailBrief'));
  if(t.deadline)body.append(el('b','الموعد · '+t.deadline,'due'));
