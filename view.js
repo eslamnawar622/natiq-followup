@@ -7,6 +7,31 @@ let data,last,filter='open',busy=false
 const state=t=>t.initial
 const key=location.hash.slice(1)
 const fmt=n=>new Date(n).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})
+let nextRefresh=Date.now()
+let wa={}
+function countdown(){
+ const seconds=Math.max(0,Math.ceil((nextRefresh-Date.now())/1000))
+ $('nextCheck').textContent=busy?'جاري تحديث العرض…':'تحديث العرض بعد '+Math.floor(seconds/60)+' د '+String(seconds%60).padStart(2,'0')+' ث'
+}
+async function readWhatsApp(){
+ const r=await fetch('wa-sync.bin',{cache:'no-store'})
+ if(!r.ok)throw Error()
+ const bytes=new Uint8Array(await r.arrayBuffer())
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
+ const cipher=await crypto.subtle.importKey('raw',digest,'AES-GCM',false,['decrypt'])
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},cipher,bytes.slice(12))
+ const snapshot=JSON.parse(new TextDecoder().decode(raw))
+ wa=snapshot.entries
+ $('waCheck').textContent='آخر تقرير واتساب · '+fmt(snapshot.checked)
+}
+function signals(t){
+ const evidence=t.incoming||(t.sent&&!t.url?'':t.reply)||''
+ const tags=[]
+ if(/(?:ساب|أرسل|بعت|أعط|شارك|ترك|وفّر|قدم|قدّم).{0,22}(?:رقم(?:ه|ها|\s(?:تليفون|هاتف|واتساب))|واتساب)|(?:رقمه|رقمها) للتواصل/.test(evidence))tags.push('☎ شارك وسيلة تواصل')
+ if(/(?:طلب|اقترح|عرض|وافق على|دعا|حدّد|حدد|أكد).{0,22}(?:اجتماع|لقاء|مكالمة|ميتنج|نتقابل)/.test(evidence)&&!/(?:رفض|اعتذر عن|لم يوافق على).{0,12}(?:الاجتماع|اللقاء)/.test(evidence))tags.push('◷ طلب لقاء أو مكالمة')
+ if(!tags.length&&/(?:رحّب|رحب|عرض يتابع|عرض يساعد|عرض يناقش|شجّع|وافق يديكم|مستعد يساعد)/.test(evidence))tags.push('✓ رد إيجابي')
+ return tags
+}
 async function load(){
  if(busy||document.hidden)return
  if(!/^[a-f0-9]{48}$/.test(key)){$('status').textContent='افتح رابط المشاركة كاملًا.';return}
@@ -16,18 +41,19 @@ async function load(){
  const r=await fetch('https://script.google.com/macros/s/AKfycbzyxkoIZffZ0wRLED7GSzFFGdrnleStcrbpH6OIUNk2aiklfod_dylAczofsvqAs8MT-g/exec?view='+key,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(30000)})
  const next=await r.json()
  if(!Array.isArray(next.tasks))throw Error()
- const changed=!data||data.updated!==next.updated
+ try{await readWhatsApp()}catch{$('waCheck').textContent='تقرير واتساب غير متاح حاليًا'}
+ const changed=true
  data=next
  $('status').textContent=data.status==='error'?'تعذّر آخر فحص. المعروض آخر بيانات محفوظة.':data.status==='pending'?'في رسائل هتتكمل في الدورة الجاية.':data.status==='running'?'فحص البريد جارٍ…':data.checked&&Date.now()-data.checked>2100000?'آخر فحص أقدم من ٣٥ دقيقة.':''
  $('stamp').textContent=(data.checked?'آخر فحص ناجح · '+fmt(data.checked):'آخر تحديث · '+fmt(data.updated))+' بتوقيت القاهرة'
  $('dash').hidden=false
  if(changed)render()
- }catch{$('status').textContent='تعذّر تحديث اللوحة. اتأكد من الرابط والاتصال.'}finally{busy=false}
+ }catch{$('status').textContent='تعذّر تحديث اللوحة. اتأكد من الرابط والاتصال.'}finally{busy=false;nextRefresh=Date.now()+300000;countdown()}
 }
 $('search').oninput=()=>{if(data)render()}
 window.addEventListener('hashchange',()=>location.reload())
 document.addEventListener('visibilitychange',load)
-setInterval(load,300000);load()
+setInterval(()=>{countdown();if(!busy&&!document.hidden&&Date.now()>=nextRefresh)load()},1000);load()
 function rank(t){const left=(Date.parse(t.due)-Date.now())/86400000;return left< -1?90:left<=14?-100+left:t.priority}
 function render(){
  const rows=[...data.tasks].sort((a,b)=>rank(a)-rank(b));const groups={all:rows};
@@ -43,7 +69,10 @@ function render(){
  selected.forEach((t,i)=>{
  const row=el('article'),body=el('div'),line=el('div',undefined,'line'),s=state(t);
  line.append(el('b',t.name));if(t.due)line.append(el('span','الموعد '+date(t.due),'due'));
+ for(const tag of signals(t))line.append(el('span',tag,'due'));
  body.append(line,el('p',t.action),el('div',label[s]+' · '+(t.direction||'آخر رد')+' '+date(t.date),'meta'));
+ const activity=wa[t.name]
+ if(activity)body.append(el('p',(activity.sent?'آخر واتساب صادر':'آخر واتساب وارد')+' · '+fmt(activity.at),'meta'))
  if(t.reply)body.append(el('p',t.reply,'mailBrief'));
  if(t.deadline)body.append(el('b','الموعد · '+t.deadline,'due'));
  const details=el('details');details.append(el('summary','التفاصيل والمراسلات'));
