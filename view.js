@@ -71,7 +71,7 @@ function render(){
  selected.forEach((t,i)=>{
  const row=el('article'),body=el('div'),line=el('div',undefined,'line'),s=state(t);
  line.append(el('b',t.name));if(t.due)line.append(el('span','الموعد '+date(t.due),'due'));
- for(const tag of signals(t))line.append(el('span',tag,'due'));
+ for(const tag of signals(t)){const strong=!tag.startsWith('✓');line.append(el('span',tag,strong?'responseTag strongResponse':'responseTag positiveResponse'));row.classList.add(strong?'strongCard':'positiveCard')}
  body.append(line,el('p',t.action),el('div',label[s]+' · '+(t.direction||'آخر رد')+' '+date(t.date),'meta'));
  const activity=wa[t.name]
  if(activity?.received)body.append(el('p','رسائل واتساب الواردة · '+activity.received+' · آخر رد '+fmt(activity.lastIncoming),'meta'))
