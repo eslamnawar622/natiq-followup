@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>ناطق | المتابعة</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><div class="bar"><b class="logo">ناطق <small> / NATIQ</small></b><button id="pick">ربط ملف المتابعة</button><input type="file" hidden accept=".json" id="file"></div></header>
+<main>
+<div id="welcome"><div class="eyebrow">متابعة مشروع التخرج</div><h1>مين محتاج ردّك النهارده؟</h1>
+<p>اختار ملف <bdi>NATIQ.json</bdi> من جهازك. هتشوف آخر رد من كل جهة، وإيه الخطوة اللي عليك.</p>
+<button class="primary" id="start">اختيار ملف المتابعة ←</button> <button id="demo">جرّب بمثال</button>
+<p class="small">الملف بيفضل على جهازك. للتحديث التلقائي افتح الموقع في Chrome أو Edge على الكمبيوتر اللي عليه الملف.</p>
+<div class="sample"><strong>١</strong><div><b>مثال · معمل الجامعة</b><br>تنسيق جلسة تسجيل مع الفريق</div><span>دورك</span></div></div>
+<div role="status" id="status"></div>
+<section hidden id="dash">
+<div class="top"><h1>أولويات المتابعة</h1><div id="stamp"></div></div>
+<div class="focus"><small>الخطوة الجاية</small><h2 id="first"></h2><p id="step"></p></div>
+<div class="top"><strong id="total"></strong><button id="undo" hidden>تراجع عن آخر تغيير</button></div>
+<progress id="progress" value="0" max="1"></progress>
+<div class="top"><nav id="tabs" aria-label="حالة المتابعة"></nav><input type="search" placeholder="ابحث باسم الجهة" aria-label="ابحث باسم الجهة" id="search"></div>
+<div id="list"></div>
+<footer>الترتيب حسب المواعيد وأهمية الخطوة وآخر رد. علامات الإنجاز بتتحفظ في المتصفح ده، والرسالة الجديدة بتحدّث الحالة.<br>الموقع ما بيبعتش رسائل. <button id="forget">فصل الملف</button></footer></section>
+</main></body></html>
