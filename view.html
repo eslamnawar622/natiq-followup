@@ -3,10 +3,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>ناطق | المتابعة</title><link rel="stylesheet" href="style.css"><script defer src="view.js"></script></head>
+<title>ناطق | المتابعة</title><link rel="stylesheet" href="style.css?v=ring3"><script defer src="view.js?v=ring3"></script></head>
 <body><header><div class="bar"><b class="logo">ناطق / NATIQ</b><small>مشاهدة فقط</small></div></header>
 <main><div role="status" id="status"></div><section hidden id="dash">
-<div class="top"><h1>أولويات المتابعة</h1><div><div id="stamp"></div><div id="nextCheck"></div><small id="waCheck"></small></div></div>
+<div class="top refreshTop"><h1>أولويات المتابعة</h1><div class="clockBox"><div class="ring" id="refreshRing"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="track" cx="32" cy="32" r="28"/><circle id="arc" cx="32" cy="32" r="28" pathLength="180" stroke-dasharray="180" stroke-dashoffset="0"/></svg><b id="nextCheck" dir="ltr" role="timer" aria-label="الوقت المتبقي لتحديث العرض">3:00</b></div><strong id="clockLabel">تحديث العرض بعد</strong></div><div><div id="stamp"></div><small id="waCheck"></small></div></div>
 <div class="focus"><small>الخطوة الجاية</small><h2 id="first"></h2><p id="step"></p></div>
 <div class="top"><strong id="total"></strong><button id="undo" hidden>تراجع عن آخر تغيير</button></div>
 <progress id="progress" value="0" max="1"></progress>

@@ -11,7 +11,11 @@ let nextRefresh=Date.now()
 let wa={}
 function countdown(){
  const seconds=Math.max(0,Math.ceil((nextRefresh-Date.now())/1000))
- $('nextCheck').textContent=busy?'جاري تحديث العرض…':'تحديث العرض بعد '+Math.floor(seconds/60)+' د '+String(seconds%60).padStart(2,'0')+' ث'
+ $('refreshRing').classList.toggle('loading',busy)
+ $('clockLabel').textContent=busy?'جاري تحديث العرض…':'تحديث العرض بعد'
+ $('nextCheck').textContent=busy?'•••':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+ $('arc').setAttribute('stroke-dashoffset',busy?'125':String(180-seconds))
+
 }
 async function readWhatsApp(){
  const r=await fetch('wa-sync.bin',{cache:'no-store'})
@@ -36,7 +40,7 @@ function signals(t){
 async function load(){
  if(busy||document.hidden)return
  if(!/^[a-f0-9]{48}$/.test(key)){$('status').textContent='افتح رابط المشاركة كاملًا.';return}
- busy=true
+ busy=true;countdown()
  if(!data)$('status').textContent='بنحمّل آخر المتابعات…'
  try{
  const r=await fetch('https://script.google.com/macros/s/AKfycbzyxkoIZffZ0wRLED7GSzFFGdrnleStcrbpH6OIUNk2aiklfod_dylAczofsvqAs8MT-g/exec?view='+key,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(30000)})
@@ -49,12 +53,12 @@ async function load(){
  $('stamp').textContent=(data.checked?'آخر فحص ناجح · '+fmt(data.checked):'آخر تحديث · '+fmt(data.updated))+' بتوقيت القاهرة'
  $('dash').hidden=false
  if(changed)render()
- }catch{$('status').textContent='تعذّر تحديث اللوحة. اتأكد من الرابط والاتصال.'}finally{busy=false;nextRefresh=Date.now()+300000;countdown()}
+ }catch{$('status').textContent='تعذّر تحديث اللوحة. اتأكد من الرابط والاتصال.'}finally{busy=false;nextRefresh=Date.now()+180000;countdown()}
 }
 $('search').oninput=()=>{if(data)render()}
 window.addEventListener('hashchange',()=>location.reload())
 document.addEventListener('visibilitychange',load)
-setInterval(()=>{countdown();if(!busy&&!document.hidden&&Date.now()>=nextRefresh)load()},1000);load()
+setInterval(()=>{countdown();if(key.length===48&&!busy&&!document.hidden&&Date.now()>=nextRefresh)load()},1000);load()
 function rank(t){const left=(Date.parse(t.due)-Date.now())/86400000;return left< -1?90:left<=14?-100+left:t.priority}
 function render(){
  const strength=t=>signals(t).reduce((n,tag)=>Math.max(n,tag.startsWith('✓')?1:2),0)
