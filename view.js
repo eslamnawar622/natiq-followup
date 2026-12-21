@@ -71,13 +71,13 @@ async function load(){
  $('stamp').textContent=(data.checked?'آخر فحص ناجح · '+fmt(data.checked):'آخر تحديث · '+fmt(data.updated))+' بتوقيت القاهرة'
  $('dash').hidden=false
  if(changed)render()
- }catch{$('status').textContent='تعذّر تحديث اللوحة. اتأكد من الرابط والاتصال.'}finally{busy=false;retryAt=Date.now()+30000;countdown()}
+ }catch{$('status').textContent='تعذّر تحديث اللوحة. اتأكد من الرابط والاتصال.'}finally{busy=false;retryAt=performance.now()+30000;countdown()}
 }
 $('search').oninput=()=>{if(data)render()}
 window.addEventListener('hashchange',()=>location.reload())
 document.addEventListener('visibilitychange',load)
-setInterval(()=>{countdown();if(key.length===48&&!busy&&!document.hidden&&Date.now()>=retryAt&&(!clockSample||!nextRefresh||serverNow()>=nextRefresh||data?.status==='running'))load()},1000);load()
-function rank(t){const left=(Date.parse(t.due)-Date.now())/86400000;return left< -1?90:left<=14?-100+left:t.priority}
+setInterval(()=>{countdown();if(key.length===48&&!busy&&!document.hidden&&performance.now()>=retryAt&&(!clockSample||!nextRefresh||serverNow()>=nextRefresh||data?.status==='running'))load()},1000);load()
+function rank(t){const left=(Date.parse(t.due)-serverNow())/86400000;return left< -1?90:left<=14?-100+left:t.priority}
 function render(){
  const strength=t=>signals(t).reduce((n,tag)=>Math.max(n,tag.startsWith('✓')?1:2),0)
  const rows=[...data.tasks].sort((a,b)=>(rank(a)<0||rank(b)<0?rank(a)-rank(b):strength(b)-strength(a)||rank(a)-rank(b)));const groups={all:rows};
