@@ -7,14 +7,17 @@ let data,last,filter='open',busy=false
 const state=t=>t.initial
 const key=location.hash.slice(1)
 const fmt=n=>new Date(n).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})
+const cycleMs=15*60*1000
 let nextRefresh=Date.now()
+let retryAt=0
 let wa={}
 function countdown(){
  const seconds=Math.max(0,Math.ceil((nextRefresh-Date.now())/1000))
- $('refreshRing').classList.toggle('loading',busy)
- $('clockLabel').textContent=busy?'جاري تحديث العرض…':'تحديث العرض بعد'
- $('nextCheck').textContent=busy?'•••':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
- $('arc').setAttribute('stroke-dashoffset',busy?'125':String(180-seconds))
+ const waiting=Boolean(data)&&(data.status==='running'||seconds===0)
+ $('refreshRing').classList.toggle('loading',busy||waiting)
+ $('clockLabel').textContent=busy?'جاري تحديث العرض…':data?.status==='running'?'جاري فحص البريد…':waiting?'في انتظار نتيجة الفحص':'الفحص القادم متوقّع بعد'
+ $('nextCheck').textContent=busy||waiting?'•••':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+ $('arc').setAttribute('stroke-dashoffset',busy||waiting?'650':String(900-Math.min(900,seconds)))
 
 }
 async function readWhatsApp(){
@@ -49,16 +52,17 @@ async function load(){
  try{await readWhatsApp()}catch{$('waCheck').textContent='تقرير واتساب غير متاح حاليًا'}
  const changed=true
  data=next
+ nextRefresh=Math.min(Date.now()+cycleMs,(Number(next.checked)||Date.now())+cycleMs)
  $('status').textContent=data.status==='error'?'تعذّر آخر فحص. المعروض آخر بيانات محفوظة.':data.status==='pending'?'في رسائل هتتكمل في الدورة الجاية.':data.status==='running'?'فحص البريد جارٍ…':data.checked&&Date.now()-data.checked>2100000?'آخر فحص أقدم من ٣٥ دقيقة.':''
  $('stamp').textContent=(data.checked?'آخر فحص ناجح · '+fmt(data.checked):'آخر تحديث · '+fmt(data.updated))+' بتوقيت القاهرة'
  $('dash').hidden=false
  if(changed)render()
- }catch{$('status').textContent='تعذّر تحديث اللوحة. اتأكد من الرابط والاتصال.'}finally{busy=false;nextRefresh=Date.now()+180000;countdown()}
+ }catch{$('status').textContent='تعذّر تحديث اللوحة. اتأكد من الرابط والاتصال.'}finally{busy=false;retryAt=Date.now()+30000;countdown()}
 }
 $('search').oninput=()=>{if(data)render()}
 window.addEventListener('hashchange',()=>location.reload())
 document.addEventListener('visibilitychange',load)
-setInterval(()=>{countdown();if(key.length===48&&!busy&&!document.hidden&&Date.now()>=nextRefresh)load()},1000);load()
+setInterval(()=>{countdown();if(key.length===48&&!busy&&!document.hidden&&Date.now()>=retryAt&&(Date.now()>=nextRefresh||data?.status==='running'))load()},1000);load()
 function rank(t){const left=(Date.parse(t.due)-Date.now())/86400000;return left< -1?90:left<=14?-100+left:t.priority}
 function render(){
  const strength=t=>signals(t).reduce((n,tag)=>Math.max(n,tag.startsWith('✓')?1:2),0)
