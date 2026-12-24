@@ -1,8 +1,51 @@
 const $=id=>document.getElementById(id)
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
-const label={open:'دورك',wait:'مستني رد',done:'خلصت',other:'للمراجعة',all:'الكل'}
+const label={open:'دورك',wait:'مستني رد',done:'خلصت',other:'للمراجعة',contact:'واتساب أو تليفون',all:'الكل'}
 const date=d=>new Date(d).toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',year:'numeric'})
 
+let channel='all'
+const contactLabels={all:'الكل',waiting:'مستني رد واتساب',reply:'وصل رد',unknown:'مفيش إرسال مسجّل',called:'تم الاتصال'}
+function contactInfo(t){
+ const c=t.contact
+ if(c)return c
+ if(/واتس ?آ?اب|واتس أب|رقمه لمكالمة|اتصل ب|رقم تليفون|رقم هاتف|whatsapp/i.test([t.action,t.incoming,t.reply,t.ask].join(' ')))return {state:'unknown'}
+}
+function contactBlock(t,c){
+ const box=el('div',undefined,'contactBox')
+ const line=el('div',undefined,'line')
+ line.append(el('strong',c.state==='waiting'?'اتبعت واتساب · مستني رد':contactLabels[c.state]||'مراجعة التواصل'))
+ if(c.person)line.append(el('span',c.person))
+ box.append(line)
+ if(c.at)box.append(el('div',(c.manual?'آخر تسجيل يدوي':c.state==='reply'?'آخر رد':'آخر إرسال')+' · '+fmt(c.at),'meta'))
+ if(c.received&&c.state==='waiting')box.append(el('div','ردّ قبل كده · آخر رد '+fmt(c.received),'meta'))
+ if(pin&&/^\+[1-9]\d{7,14}$/.test(c.number||'')){
+  const links=el('div',undefined,'line')
+  const phone=el('a',c.number);phone.href='tel:'+c.number;phone.dir='ltr'
+  links.append(phone)
+  if(c.whatsapp){const chat=el('a','فتح واتساب ↗');chat.href='https://wa.me/'+c.number.slice(1);chat.target='_blank';chat.rel='noreferrer';links.append(chat)}
+  box.append(links)
+ }else if(pin)box.append(el('small','مفيش رقم مؤكّد مسجّل'))
+ if(pin&&filter==='contact'){
+  const controls=el('div',undefined,'line')
+  const select=el('select');select.setAttribute('aria-label','حالة التواصل مع '+t.name)
+  for(const [k,v] of Object.entries(contactLabels))if(k!=='all'){const option=el('option',v);option.value=k;select.append(option)}
+  select.value=c.state
+  const save=el('button','حفظ الحالة');save.disabled=true
+  select.onchange=()=>{save.disabled=select.value===c.state}
+  save.onclick=()=>{if(!busy){save.disabled=true;load('',{id:t.id,event:t.event,contactState:select.value})}}
+  controls.append(select,save);box.append(controls)
+  const edit=el('details'),summary=el('summary',c.number?'تعديل الرقم':'إضافة رقم')
+  const form=el('form',undefined,'line'),number=el('input'),type=el('input'),caption=el('label')
+  number.type='tel';number.dir='ltr';number.placeholder='+20…';number.required=true;number.maxLength=16
+  number.pattern='[+][1-9][0-9]{7,14}';number.title='اكتب الرقم بمفتاح الدولة وعلامة +'
+  number.setAttribute('aria-label','رقم التواصل مع '+t.name);number.value=c.number||''
+  type.type='checkbox';type.checked=!!c.whatsapp
+  caption.append(type,' واتساب');const submit=el('button','حفظ الرقم')
+  form.append(number,caption,submit);edit.append(summary,form);box.append(edit)
+  form.onsubmit=e=>{e.preventDefault();if(!busy)load('',{id:t.id,event:t.event,phone:number.value,whatsapp:type.checked})}
+ }
+ return box
+}
 let data,last,filter='open',busy=false
 const state=t=>t.ownerState||t.initial
 const fragment=location.hash.slice(1)
@@ -55,6 +98,7 @@ function signals(t){
  const activity=wa[t.name]||{}
  if(activity.contact||/(?<![أ-ي])(?:ساب|أرسل|بعت|أعط|شارك|ترك|وفّر|قدم|قدّم).{0,22}(?:رقم(?:ه|ها|\s(?:تليفون|هاتف|واتساب))|واتساب)|(?:رقمه|رقمها) للتواصل/.test(evidence))tags.push('☎ شارك وسيلة تواصل')
  if(activity.meeting||/(?<![أ-ي])(?:طلب|اقترح|عرض|وافق على|دعا|حدّد|حدد|أكد)(?![أ-ي]).{0,22}(?:اجتماع|لقاء|مكالمة|ميتنج|نتقابل)/.test(evidence)&&!/(?:رفض|اعتذر عن|لم يوافق على).{0,12}(?:الاجتماع|اللقاء)/.test(evidence))tags.push('◷ طلب لقاء أو مكالمة')
+ if(t.name==='هيئة زايد لأصحاب الهمم · الإمارات')return ['مطلوب خطاب رسمي']
  if(!tags.length&&/(?:رحّب|رحب|عرض يتابع|عرض يساعد|عرض يناقش|شجّع|وافق يديكم|مستعد يساعد)/.test(evidence))tags.push('✓ رد إيجابي')
  return tags
 }
@@ -66,7 +110,7 @@ function ownerUI(){
 }
 function leave(){
  pin='';last=null;data=null;wa={}
- $('list').replaceChildren();$('dash').hidden=true;$('search').value=''
+ $('channels').replaceChildren();$('list').replaceChildren();$('dash').hidden=true;$('search').value=''
  $('first').textContent=$('step').textContent='';filter='open';ownerUI()
 }
 async function load(candidate='',change=null){
@@ -90,14 +134,21 @@ async function load(candidate='',change=null){
   if(!$('popup').open)return
   pin=candidate;$('popup').close()
  }
- if(change)last=next.error?null:change.undo?null:{id:change.id,event:change.event,state:change.before}
+ if(change&&!change.contactState&&!change.phone)last=next.error?null:change.undo?null:{id:change.id,event:change.event,state:change.before}
  ownerUI()
  try{await syncClock()}catch{/* Keep an earlier server clock sample if available. */}
  if(!key){
    wa=next.whatsapp?.entries||{}
-   $('waCheck').textContent=next.whatsapp?.checked?'آخر تقرير واتساب · '+fmt(next.whatsapp.checked):'تقرير واتساب غير متاح حاليًا'
- }else try{await readWhatsApp()}catch{$('waCheck').textContent='تقرير واتساب غير متاح حاليًا'}
+   $('waCheck').textContent=next.whatsapp?.checked?'آخر تقرير واتساب · '+fmt(next.whatsapp.checked):'حالات التواصل حسب آخر تسجيل · مش فحص مباشر لواتساب'
+ }else try{await readWhatsApp()}catch{$('waCheck').textContent='حالات التواصل حسب آخر تسجيل · مش فحص مباشر لواتساب'}
  const changed=true
+ for(const t of next.tasks){
+  if(t.name==='Assistive Technology Team'&&/الخارجية|كتاب رسمي/.test(t.reply)){
+   t.name='هيئة زايد لأصحاب الهمم · الإمارات';t.incoming='الهيئة رحّبت بدراسة التعاون بعد وصول الخطاب الرسمي عبر الجهات المختصة.'
+   t.action='راجعوا مع المشرفة والجامعة إمكانية إصدار خطاب رسمي للتعاون.'
+   t.reply='الهيئة طلبت خطاب يوضح مجالات التعاون، يمر عبر الخارجية المصرية أو الجهة المختصة بالتعاون الدولي، ثم الخارجية الإماراتية، عشان تدرس الطلب. لسه مفيش موافقة.'
+  }
+ }
  data=next
  nextRefresh=Number(next.checked)>0?Number(next.checked)+cycleMs:null
  $('status').textContent=data.status==='error'?'تعذّر آخر فحص. المعروض آخر بيانات محفوظة.':data.status==='pending'?'في رسائل هتتكمل في الدورة الجاية.':data.status==='running'?'فحص البريد جارٍ…':data.checked&&serverNow()-data.checked>2100000?'آخر فحص أقدم من ٣٥ دقيقة.':''
@@ -135,23 +186,37 @@ function render(){
  const strength=t=>signals(t).reduce((n,tag)=>Math.max(n,tag.startsWith('✓')?1:2),0)
  const rows=[...data.tasks].sort((a,b)=>(rank(a)<0||rank(b)<0?rank(a)-rank(b):strength(b)-strength(a)||rank(a)-rank(b)));const groups={all:rows};
  for(const k of ['open','wait','done','other'])groups[k]=rows.filter(t=>state(t)===k);
+ groups.contact=rows.filter(t=>contactInfo(t))
+ const panel=$('channels');panel.replaceChildren();panel.hidden=filter!=='contact'
+ if(!panel.hidden){
+  const buttons=el('nav');buttons.setAttribute('aria-label','حالة التواصل')
+  for(const [k,v] of Object.entries(contactLabels)){
+   const count=groups.contact.filter(t=>k==='all'||contactInfo(t).state===k).length
+   const b=el('button',v+' '+count);b.setAttribute('aria-pressed',channel===k)
+   b.onclick=()=>{channel=k;render()};buttons.append(b)
+  }
+  panel.append(buttons,el('small','حالة التواصل منفصلة عن الإيميل. آخر رسالة منك بتظهر مستني رد، حتى لو الطرف التاني رد قبلها.'))
+ }
  const first=groups.open[0];$('first').textContent=first?.name||'مفيش خطوات مفتوحة';$('step').textContent=first?.action||'';
  $('progress').max=Math.max(1,rows.length);$('progress').value=groups.done.length;
  $('total').textContent='خلصت '+groups.done.length+' من '+rows.length+' متابعة';
  $('undo').hidden=!last;$('tabs').replaceChildren();$('list').replaceChildren();
- for(const k of Object.keys(label)){let b=el('button',label[k]+' '+groups[k].length);b.setAttribute('aria-pressed',k===filter);b.onclick=()=>{filter=k;$('search').value='';render()};$('tabs').append(b)}
+ for(const k of Object.keys(label)){let b=el('button',label[k]+' '+groups[k].length);b.setAttribute('aria-pressed',k===filter);b.onclick=()=>{filter=k;channel='all';$('search').value='';render()};$('tabs').append(b)}
  const q=$('search').value.trim().toLowerCase();
- const selected=groups[filter].filter(t=>[t.name,t.action,t.reply,t.about,t.incoming,t.outgoing,t.confirmed,t.uncertain,t.ask].join(' ').toLowerCase().includes(q));
+ const selected=groups[filter].filter(t=>(filter!=='contact'||channel==='all'||contactInfo(t).state===channel)&&[t.name,t.contact?.person,t.action,t.reply,t.about,t.incoming,t.outgoing,t.confirmed,t.uncertain,t.ask].join(' ').toLowerCase().includes(q));
  if(!selected.length)$('list').append(el('p','مفيش متابعات في الاختيار ده.'));
  selected.forEach((t,i)=>{
  const row=el('article'),body=el('div'),line=el('div',undefined,'line'),s=state(t);
  line.append(el('b',t.name));if(t.due)line.append(el('span','الموعد '+date(t.due),'due'));
  for(const tag of signals(t)){const strong=!tag.startsWith('✓');line.append(el('span',tag,strong?'responseTag strongResponse':'responseTag positiveResponse'));row.classList.add(strong?'strongCard':'positiveCard')}
- body.append(line,el('p',t.action),el('div',label[s]+' · '+(t.direction||'آخر رد')+' '+date(t.date),'meta'));
+ body.append(line)
+ const contact=contactInfo(t)
+ if(contact)body.append(contactBlock(t,contact))
+ if(filter!=='contact')body.append(el('p',t.action),el('div',label[s]+' · '+(t.direction||'آخر رد')+' '+date(t.date),'meta'));
  const activity=wa[t.name]
  if(activity?.received)body.append(el('p','رسائل واتساب الواردة · '+activity.received+' · آخر رد '+fmt(activity.lastIncoming),'meta'))
  if(activity)body.append(el('p',(activity.sent?'آخر واتساب صادر':'آخر واتساب وارد')+' · '+fmt(activity.at),'meta'))
- if(t.reply)body.append(el('p',t.reply,'mailBrief'));
+ if(filter!=='contact'&&t.reply)body.append(el('p',t.reply,'mailBrief'));
  if(t.deadline)body.append(el('b','الموعد · '+t.deadline,'due'));
  const details=el('details');details.append(el('summary','التفاصيل والمراسلات'));
  for(const [k,l] of [['about','عن الجهة'],['outgoing','إحنا بعتنا إيه؟'],['incoming','ردّوا بإيه؟'],['confirmed','المؤكد'],['uncertain','لسه محتاج تأكيد'],['extra','معلومة مهمة'],['ask','الخطوة المقترحة']]){
@@ -165,7 +230,7 @@ function render(){
   }
  }
  body.append(details);row.append(el("span",s==="done"?"✓":i+1,"index"),body)
- if(pin){
+ if(pin&&filter!=='contact'){
   const controls=el('div',undefined,'controls')
   const setState=value=>{if(!busy)load('',{id:t.id,event:t.event,state:value,before:s})}
   const done=el('button',s==='done'?'رجّع لدورك':'خلصت')

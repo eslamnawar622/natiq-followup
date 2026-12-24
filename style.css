@@ -11,3 +11,8 @@ article .mailBrief{background:#eef7f5;border-inline-start:3px solid #168579;padd
 #gate h2{margin:0 0 18px}#gate input{display:block;width:100%;margin:8px 0 16px;letter-spacing:.25em}
 #notice{margin:12px 0 0;color:#923423}#notice:empty{display:none}
 @media(max-width:520px){.bar{flex-wrap:wrap;gap:6px}.bar .logo{font-size:18px}#admin{padding:8px}}
+#channels,.contactBox{background:#edf7f4;padding:12px 15px;border-radius:12px;margin:10px 0}
+#channels small,.contactBox small{display:block;color:#496568;margin-top:5px}
+.contactBox strong{color:#075e55}.contactBox a{margin-inline-end:12px}
+.contactBox select,.contactBox button{font:inherit;font-size:14px;border:1px solid #bbd3ce;border-radius:8px;padding:6px 10px;background:white;color:#134844;margin-top:7px}
+.contactBox button:disabled{opacity:.55;cursor:default}
