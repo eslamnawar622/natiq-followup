@@ -5,6 +5,28 @@ const date=d=>new Date(d).toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa
 
 let channel='all'
 const contactLabels={all:'الكل',waiting:'مستني رد واتساب',reply:'وصل رد',unknown:'مفيش إرسال مسجّل',called:'تم الاتصال'}
+// Fold only the verified historical sent-only imports. A new reply, an owner
+// update or any linked contact keeps the independent record visible.
+function groupHistoric(rows){
+ const aliases=new Map(Object.entries({
+  'Dr Selim':'Dr. Selim','Mentalab and PLUX team':'Mentalab وPLUX',
+  'NeuroTechX student community team':'NeuroTechX','ITAC Graduation Projects team':'ITIDA • ITAC',
+  'Professor Eldawlatly':'د. سيف الدولتلي','Misr El Kheir Graduation Projects team':'مصر الخير',
+  'g.tec team':'g.tec · محمد ربيع','Professor Awad':'عين شمس · د. محمد عوض',
+  'Nabrah Team':'نبرة · Nabrah'
+ }))
+ const isImport=t=>t.reply==='أرسلنا استفسار بخصوص ناطق. مفيش رد في المحادثة دي.'&&
+  t.date<='2026-12-17'&&t.initial==='wait'&&!t.ownerState&&!t.contact&&!t.incoming
+ const originals=new Map(rows.filter(t=>!isImport(t)).map(t=>[t.name,t]))
+ return rows.filter(t=>{
+  if(!isImport(t))return true
+  const canonical=aliases.get(t.name)||t.name.replace(/ team$/,'').replace(/^Prof[.] /,'Professor ')
+  const main=originals.get(canonical)
+  if(!main)return true
+  if(t.sent&&t.sent!==main.sent)main.previousSent=t.sent
+  return false
+ })
+}
 function contactInfo(t){
  const c=t.contact
  if(c)return c
@@ -146,6 +168,7 @@ async function load(candidate='',change=null){
  }else if(!Object.keys(wa).length)$('waCheck').textContent='في انتظار أول فحص لسجل واتساب'
  if(next.checkedAt)next.checked=next.checkedAt
  const changed=true
+ next.tasks=groupHistoric(next.tasks)
  for(const t of next.tasks){
   if(t.name==='Assistive Technology Team'&&/الخارجية|كتاب رسمي/.test(t.reply)){
    t.name='هيئة زايد لأصحاب الهمم · الإمارات';t.incoming='الهيئة رحّبت بدراسة التعاون بعد وصول الخطاب الرسمي عبر الجهات المختصة.'
@@ -227,7 +250,7 @@ function render(){
  for(const [k,l] of [['about','عن الجهة'],['outgoing','إحنا بعتنا إيه؟'],['incoming','ردّوا بإيه؟'],['confirmed','المؤكد'],['uncertain','لسه محتاج تأكيد'],['extra','معلومة مهمة'],['ask','الخطوة المقترحة']]){
  if(t[k]){let p=el('p');p.append(el('b',l+' · '),document.createTextNode(t[k]));details.append(p)}}
  if(pin){
-  for(const [field,title] of [['url','فتح الوارد ↗'],['sent','فتح المرسل ↗']]){
+  for(const [field,title] of [['url','فتح الوارد ↗'],['sent','فتح المرسل ↗'],['previousSent','فتح المراسلة السابقة ↗']]){
    if(!t[field])continue
    try{const link=new URL(t[field]);if(link.origin!=='https://mail.google.com')continue
     const a=el('a',title);a.href=link.href;a.target='_blank';a.rel='noreferrer';details.append(a)
