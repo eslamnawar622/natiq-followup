@@ -3,13 +3,16 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>ناطق | المتابعة</title><link rel="stylesheet" href="style.css?v=serverclock1"><script defer src="view.js?v=serverclock2"></script></head>
-<body><header><div class="bar"><b class="logo">ناطق / NATIQ</b><small>مشاهدة فقط</small></div></header>
-<main><div role="status" id="status"></div><section hidden id="dash">
+<title>ناطق | المتابعة</title><link rel="stylesheet" href="style.css?v=owner2"><script defer src="view.js?v=owner2"></script></head>
+<body><header><div class="bar"><b class="logo">ناطق / NATIQ</b><small id="role">مشاهدة فقط</small><button id="admin">دخول المالك</button></div></header>
+<main><dialog id="popup" aria-labelledby="gateTitle"><form id="gate"><h2 id="gateTitle">دخول المالك</h2>
+<label for="pin">كلمة المرور</label>
+<input type="password" id="pin" inputmode="numeric" autocomplete="current-password" dir="ltr" required maxlength="6" pattern="[0-9٠-٩]{6}" title="اكتب ٦ أرقام">
+<button class="primary" id="unlock">دخول</button><button type="button" id="cancel">إلغاء</button><p id="notice" role="status"></p></form></dialog><div role="status" id="status"></div><section hidden id="dash">
 <div class="top refreshTop"><h1>أولويات المتابعة</h1><div class="clockBox"><div class="ring" id="refreshRing"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="track" cx="32" cy="32" r="28"/><circle id="arc" cx="32" cy="32" r="28" pathLength="900" stroke-dasharray="900" stroke-dashoffset="0"/></svg><b id="nextCheck" dir="ltr" role="timer" aria-label="الوقت المتبقي لتحديث العرض">•••</b></div><strong id="clockLabel">الفحص القادم متوقّع بعد</strong></div><div><div id="stamp"></div><small id="waCheck"></small></div></div>
 <div class="focus"><small>الخطوة الجاية</small><h2 id="first"></h2><p id="step"></p></div>
 <div class="top"><strong id="total"></strong><button id="undo" hidden>تراجع عن آخر تغيير</button></div>
 <progress id="progress" value="0" max="1"></progress>
 <div class="top"><nav id="tabs" aria-label="حالة المتابعة"></nav><input type="search" placeholder="ابحث باسم الجهة" aria-label="ابحث باسم الجهة" id="search"></div>
 <div id="list"></div>
-<footer>عرض للمشاركة · فحص البريد كل ١٥ دقيقة · الحالات حسب آخر مزامنة للبريد، ولا تشمل تعديلات لوحة المالك اليدوية.</footer></section></main></body></html>
+<footer>عرض للمشاركة · فحص البريد كل ١٥ دقيقة · تعديلات المالك بالباسورد بتظهر للزوار بعد التحديث.</footer></section></main></body></html>

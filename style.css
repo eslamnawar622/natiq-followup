@@ -5,3 +5,9 @@ article .mailBrief{background:#eef7f5;border-inline-start:3px solid #168579;padd
 .responseTag{display:inline-flex;align-items:center;border-radius:999px;padding:.2rem .65rem;font-size:.87rem;font-weight:700;line-height:1.5}.positiveResponse{background:#e3f5e8;color:#16542b;border:1px solid #a7d8b5}.strongResponse{background:#11603d;color:#fff;border:1px solid #11603d}article.positiveCard{border-inline-start:4px solid #80bd92}article.strongCard{border-inline-start:4px solid #11603d}
 
 .refreshTop{flex-wrap:wrap}.clockBox{display:flex;align-items:center;gap:.65rem;color:#075c54}.ring{position:relative;width:66px;height:66px;flex:none;display:grid;place-items:center}.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke-width:5}.ring .track{stroke:#d7e8e4}.ring #arc{stroke:#08766b;stroke-linecap:round;transition:stroke-dashoffset .65s linear}.ring b{font:700 16px/1 system-ui;font-variant-numeric:tabular-nums}.ring.loading svg{animation:refreshSpin .95s linear infinite}@keyframes refreshSpin{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}@media(prefers-reduced-motion:reduce){.ring.loading svg{animation:none}.ring #arc{transition:none}}
+
+#popup{color:inherit;border:1px solid #cadeda;border-radius:18px;padding:24px;width:min(360px,90vw);box-shadow:0 16px 55px #062d2930}
+#popup::backdrop{background:#09282480}
+#gate h2{margin:0 0 18px}#gate input{display:block;width:100%;margin:8px 0 16px;letter-spacing:.25em}
+#notice{margin:12px 0 0;color:#923423}#notice:empty{display:none}
+@media(max-width:520px){.bar{flex-wrap:wrap;gap:6px}.bar .logo{font-size:18px}#admin{padding:8px}}

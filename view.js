@@ -4,8 +4,13 @@ const label={open:'دورك',wait:'مستني رد',done:'خلصت',other:'لل�
 const date=d=>new Date(d).toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',year:'numeric'})
 
 let data,last,filter='open',busy=false
-const state=t=>t.initial
-const key=location.hash.slice(1)
+const state=t=>t.ownerState||t.initial
+const fragment=location.hash.slice(1)
+if (/^(access_token|error|refresh_token)=/.test(fragment)||new URLSearchParams(location.search).has('code')) {
+ location.replace('owner.html'+location.search+location.hash)
+}
+const key=/^[a-f0-9]{48}$/.test(fragment)?fragment:''
+let pin=''
 const fmt=n=>new Date(n).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})
 const cycleMs=15*60*1000
 let nextRefresh=null
@@ -53,30 +58,78 @@ function signals(t){
  if(!tags.length&&/(?:رحّب|رحب|عرض يتابع|عرض يساعد|عرض يناقش|شجّع|وافق يديكم|مستعد يساعد)/.test(evidence))tags.push('✓ رد إيجابي')
  return tags
 }
-async function load(){
+const endpoint='https://script.google.com/macros/s/AKfycbzyxkoIZffZ0wRLED7GSzFFGdrnleStcrbpH6OIUNk2aiklfod_dylAczofsvqAs8MT-g/exec'
+function ownerUI(){
+ $('admin').textContent=pin?'خروج المالك':'دخول المالك'
+ $('role').textContent=pin?'وضع المالك':'مشاهدة فقط'
+ $('undo').hidden=!pin||!last
+}
+function leave(){
+ pin='';last=null;data=null;wa={}
+ $('list').replaceChildren();$('dash').hidden=true;$('search').value=''
+ $('first').textContent=$('step').textContent='';filter='open';ownerUI()
+}
+async function load(candidate='',change=null){
  if(busy||document.hidden)return
- if(!/^[a-f0-9]{48}$/.test(key)){$('status').textContent='افتح رابط المشاركة كاملًا.';return}
- busy=true;countdown()
+ const password=candidate||pin
+ busy=true;$('unlock').disabled=true;$('admin').disabled=true;countdown()
  if(!data)$('status').textContent='بنحمّل آخر المتابعات…'
  try{
- const r=await fetch('https://script.google.com/macros/s/AKfycbzyxkoIZffZ0wRLED7GSzFFGdrnleStcrbpH6OIUNk2aiklfod_dylAczofsvqAs8MT-g/exec?view='+key,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(30000)})
+ const r=await fetch(endpoint+(password?'':'?view='+(key||'public')),{
+  ...(password?{method:'POST',body:JSON.stringify({pin:password,change})}:{}),
+  credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(30000)})
  const next=await r.json()
- try{await syncClock()}catch{/* Keep an earlier server clock sample if available. */}
+ if(next.error==='Private'||next.error==='Wait'){
+  if(pin)leave()
+  $('notice').textContent=next.error==='Wait'?'محاولات كتير. جرّب بعد دقيقة.':'كلمة المرور غير صحيحة. حاول تاني.'
+  if(!$('popup').open)$('popup').showModal()
+  $('pin').focus();return
+ }
  if(!Array.isArray(next.tasks))throw Error()
- try{await readWhatsApp()}catch{$('waCheck').textContent='تقرير واتساب غير متاح حاليًا'}
+ if(candidate){
+  if(!$('popup').open)return
+  pin=candidate;$('popup').close()
+ }
+ if(change)last=next.error?null:change.undo?null:{id:change.id,event:change.event,state:change.before}
+ ownerUI()
+ try{await syncClock()}catch{/* Keep an earlier server clock sample if available. */}
+ if(!key){
+   wa=next.whatsapp?.entries||{}
+   $('waCheck').textContent=next.whatsapp?.checked?'آخر تقرير واتساب · '+fmt(next.whatsapp.checked):'تقرير واتساب غير متاح حاليًا'
+ }else try{await readWhatsApp()}catch{$('waCheck').textContent='تقرير واتساب غير متاح حاليًا'}
  const changed=true
  data=next
  nextRefresh=Number(next.checked)>0?Number(next.checked)+cycleMs:null
  $('status').textContent=data.status==='error'?'تعذّر آخر فحص. المعروض آخر بيانات محفوظة.':data.status==='pending'?'في رسائل هتتكمل في الدورة الجاية.':data.status==='running'?'فحص البريد جارٍ…':data.checked&&serverNow()-data.checked>2100000?'آخر فحص أقدم من ٣٥ دقيقة.':''
  $('stamp').textContent=(data.checked?'آخر فحص ناجح · '+fmt(data.checked):'آخر تحديث · '+fmt(data.updated))+' بتوقيت القاهرة'
+ if(next.error==='Stale')$('status').textContent='المتابعة اتغيرت. راجع آخر تحديث وحاول تاني.'
  $('dash').hidden=false
  if(changed)render()
- }catch{$('status').textContent='تعذّر تحديث اللوحة. اتأكد من الرابط والاتصال.'}finally{busy=false;retryAt=performance.now()+30000;countdown()}
+ }catch{
+  $($('popup').open?'notice':'status').textContent='تعذّر الاتصال. حاول تاني.'
+ }finally{
+  busy=false;$('unlock').disabled=false;$('admin').disabled=false;retryAt=performance.now()+30000;countdown()
+ }
 }
+$('admin').onclick=()=>{
+ if(pin){leave();load();return}
+ $('notice').textContent='';$('popup').showModal();$('pin').focus()
+}
+$('cancel').onclick=()=>$('popup').close()
+$('popup').onclose=()=>{$('pin').value=''}
+$('gate').onsubmit=e=>{
+ e.preventDefault()
+ if(busy)return
+ const candidate=$('pin').value.replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632))
+ $('pin').value=''
+ $('notice').textContent='جاري التحقق…'
+ load(candidate)
+}
+$('undo').onclick=()=>{if(pin&&last&&!busy)load('',{...last,undo:true})}
 $('search').oninput=()=>{if(data)render()}
 window.addEventListener('hashchange',()=>location.reload())
-document.addEventListener('visibilitychange',load)
-setInterval(()=>{countdown();if(key.length===48&&!busy&&!document.hidden&&performance.now()>=retryAt&&(!clockSample||!nextRefresh||serverNow()>=nextRefresh||data?.status==='running'))load()},1000);load()
+document.addEventListener('visibilitychange',()=>{if(!$('popup').open)load()})
+setInterval(()=>{countdown();if(!$("popup").open&&!busy&&!document.hidden&&performance.now()>=retryAt&&(!clockSample||!nextRefresh||serverNow()>=nextRefresh||data?.status==='running'))load()},1000);load()
 function rank(t){const left=(Date.parse(t.due)-serverNow())/86400000;return left< -1?90:left<=14?-100+left:t.priority}
 function render(){
  const strength=t=>signals(t).reduce((n,tag)=>Math.max(n,tag.startsWith('✓')?1:2),0)
@@ -103,6 +156,26 @@ function render(){
  const details=el('details');details.append(el('summary','التفاصيل والمراسلات'));
  for(const [k,l] of [['about','عن الجهة'],['outgoing','إحنا بعتنا إيه؟'],['incoming','ردّوا بإيه؟'],['confirmed','المؤكد'],['uncertain','لسه محتاج تأكيد'],['extra','معلومة مهمة'],['ask','الخطوة المقترحة']]){
  if(t[k]){let p=el('p');p.append(el('b',l+' · '),document.createTextNode(t[k]));details.append(p)}}
- body.append(details);row.append(el("span",s==="done"?"✓":i+1,"index"),body);$("list").append(row)
+ if(pin){
+  for(const [field,title] of [['url','فتح الوارد ↗'],['sent','فتح المرسل ↗']]){
+   if(!t[field])continue
+   try{const link=new URL(t[field]);if(link.origin!=='https://mail.google.com')continue
+    const a=el('a',title);a.href=link.href;a.target='_blank';a.rel='noreferrer';details.append(a)
+   }catch{}
+  }
+ }
+ body.append(details);row.append(el("span",s==="done"?"✓":i+1,"index"),body)
+ if(pin){
+  const controls=el('div',undefined,'controls')
+  const setState=value=>{if(!busy)load('',{id:t.id,event:t.event,state:value,before:s})}
+  const done=el('button',s==='done'?'رجّع لدورك':'خلصت')
+  done.onclick=()=>setState(s==='done'?'open':'done');controls.append(done)
+  if(s!=='done'){
+   const wait=el('button',s==='open'?'مستني رد':'رجّع لدورك')
+   wait.onclick=()=>setState(s==='open'?'wait':'open');controls.append(wait)
+  }
+  row.append(controls)
+ }
+ $("list").append(row)
  })
 }
