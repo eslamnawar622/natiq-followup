@@ -55,7 +55,7 @@ if (/^(access_token|error|refresh_token)=/.test(fragment)||new URLSearchParams(l
 const key=/^[a-f0-9]{48}$/.test(fragment)?fragment:''
 let pin=''
 const fmt=n=>new Date(n).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})
-const cycleMs=15*60*1000
+const cycleMs=5*60*1000
 let nextRefresh=null
 let clockSample=null
 function serverNow(){
@@ -78,7 +78,7 @@ function countdown(){
  $('refreshRing').classList.toggle('loading',busy||waiting)
  $('clockLabel').textContent=busy?'جاري تحديث العرض…':data?.status==='running'?'جاري فحص البريد…':waiting?'في انتظار نتيجة الفحص':known?'الفحص القادم متوقّع بعد':'في انتظار توقيت الفحص'
  $('nextCheck').textContent=busy||waiting||!known?'•••':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
- $('arc').setAttribute('stroke-dashoffset',busy||waiting||!known?'650':String(900-Math.min(900,seconds)))
+ $('arc').setAttribute('stroke-dashoffset',busy||waiting||!known?'650':String(900-3*Math.min(300,seconds)))
 
 }
 async function readWhatsApp(){
@@ -137,10 +137,14 @@ async function load(candidate='',change=null){
  if(change&&!change.contactState&&!change.phone)last=next.error?null:change.undo?null:{id:change.id,event:change.event,state:change.before}
  ownerUI()
  try{await syncClock()}catch{/* Keep an earlier server clock sample if available. */}
- if(!key){
-   wa=next.whatsapp?.entries||{}
-   $('waCheck').textContent=next.whatsapp?.checked?'آخر تقرير واتساب · '+fmt(next.whatsapp.checked):'حالات التواصل حسب آخر تسجيل · مش فحص مباشر لواتساب'
- }else try{await readWhatsApp()}catch{$('waCheck').textContent='حالات التواصل حسب آخر تسجيل · مش فحص مباشر لواتساب'}
+ wa={}
+ if(key&&!next.whatsapp?.checked)try{await readWhatsApp()}catch{}
+ const report=next.whatsapp
+ if(report?.checked){
+  const stale=serverNow()-report.checked>12*60000
+  $('waCheck').textContent=(stale?'فحص واتساب متأخر · ':'آخر فحص لسجل واتساب · ')+fmt(report.checked)+' · '+report.matched+' من '+report.total+' أرقام'
+ }else if(!Object.keys(wa).length)$('waCheck').textContent='في انتظار أول فحص لسجل واتساب'
+ if(next.checkedAt)next.checked=next.checkedAt
  const changed=true
  for(const t of next.tasks){
   if(t.name==='Assistive Technology Team'&&/الخارجية|كتاب رسمي/.test(t.reply)){
@@ -151,8 +155,9 @@ async function load(candidate='',change=null){
  }
  data=next
  nextRefresh=Number(next.checked)>0?Number(next.checked)+cycleMs:null
- $('status').textContent=data.status==='error'?'تعذّر آخر فحص. المعروض آخر بيانات محفوظة.':data.status==='pending'?'في رسائل هتتكمل في الدورة الجاية.':data.status==='running'?'فحص البريد جارٍ…':data.checked&&serverNow()-data.checked>2100000?'آخر فحص أقدم من ٣٥ دقيقة.':''
- $('stamp').textContent=(data.checked?'آخر فحص ناجح · '+fmt(data.checked):'آخر تحديث · '+fmt(data.updated))+' بتوقيت القاهرة'
+ $('status').textContent=data.status==='error'?'تعذّر آخر فحص. المعروض آخر بيانات محفوظة.':data.status==='pending'?'محادثات في انتظار المراجعة · '+(data.pending||'…'):data.status==='running'?'فحص البريد جارٍ…':''
+ $('stamp').textContent=(data.checked?'آخر فحص للبريد · '+fmt(data.checked):'آخر تحديث · '+fmt(data.updated))+' بتوقيت القاهرة'
+ if(data.checked&&serverNow()-data.checked>720000)$('status').textContent+=' آخر فحص للبريد أقدم من ١٢ دقيقة.'
  if(next.error==='Stale')$('status').textContent='المتابعة اتغيرت. راجع آخر تحديث وحاول تاني.'
  $('dash').hidden=false
  if(changed)render()
@@ -180,7 +185,7 @@ $('undo').onclick=()=>{if(pin&&last&&!busy)load('',{...last,undo:true})}
 $('search').oninput=()=>{if(data)render()}
 window.addEventListener('hashchange',()=>location.reload())
 document.addEventListener('visibilitychange',()=>{if(!$('popup').open)load()})
-setInterval(()=>{countdown();if(!$("popup").open&&!busy&&!document.hidden&&performance.now()>=retryAt&&(!clockSample||!nextRefresh||serverNow()>=nextRefresh||data?.status==='running'))load()},1000);load()
+setInterval(()=>{countdown();if(!$("popup").open&&!document.querySelector('.contactBox details[open],.contactBox select:focus')&&!busy&&!document.hidden&&performance.now()>=retryAt&&(!clockSample||!nextRefresh||serverNow()>=nextRefresh||data?.status==='running'))load()},1000);load()
 function rank(t){const left=(Date.parse(t.due)-serverNow())/86400000;return left< -1?90:left<=14?-100+left:t.priority}
 function render(){
  const strength=t=>signals(t).reduce((n,tag)=>Math.max(n,tag.startsWith('✓')?1:2),0)

@@ -1,0 +1,9 @@
+[Unit]
+Description=NATIQ WhatsApp contact status (read-only archive)
+After=whatsapp-mcp.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B "%h/Documents/ChatGPT/natiq-followup/sync/wa.py"
+TimeoutStartSec=200
+NoNewPrivileges=yes
+UMask=0077
